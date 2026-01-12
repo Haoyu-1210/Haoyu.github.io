@@ -1,0 +1,2162 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>在线简历生成器</title>
+    <!-- 引入最新版本的PDF生成库 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.11.0/html2pdf.bundle.min.js"></script>
+    <!-- 引入富文本编辑器库 -->
+    <script src="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.snow.css" rel="stylesheet">
+    <!-- 添加打印样式 -->
+    <style>
+        @media print {
+            body {
+                background-color: white;
+            }
+            .resume-preview {
+                box-shadow: none;
+                max-width: 100%;
+            }
+            .edit-panel {
+                display: none;
+            }
+        }
+    </style>
+    <style>
+        /* 全局样式重置 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        /* 主色调变量 */
+        :root {
+            /* 默认商务蓝紫配色 */
+            --primary-color: #667eea;
+            --primary-dark: #445ac9;
+            --primary-light: #f0f4ff;
+            --secondary-color: #764ba2;
+            --accent-color: #f093fb;
+            --text-primary: #2c3e50;
+            --text-secondary: #7f8c8d;
+            --background-color: #ffffff;
+            --border-color: #ecf0f1;
+            --section-header: #34495e;
+            --tag-color: #95a5a6;
+        }
+        
+        /* 简历主题样式 */
+        .resume-theme-blue {
+            --primary-color: #3498db;
+            --primary-dark: #2980b9;
+            --primary-light: #e8f4f8;
+            --secondary-color: #2ecc71;
+        }
+        
+        .resume-theme-green {
+            --primary-color: #2ecc71;
+            --primary-dark: #27ae60;
+            --primary-light: #e8f8f0;
+            --secondary-color: #3498db;
+        }
+        
+        .resume-theme-orange {
+            --primary-color: #e67e22;
+            --primary-dark: #d35400;
+            --primary-light: #fdf1e6;
+            --secondary-color: #34495e;
+        }
+        
+        body {
+            font-family: 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', 'Heiti SC', 'WenQuanYi Micro Hei', sans-serif;
+            background-color: #f5f7fa;
+            color: var(--text-primary);
+            line-height: 1.6;
+        }
+        
+        /* 确保PDF导出时中文字体正常显示 */
+        @media print {
+            body {
+                font-family: 'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', 'Heiti SC', 'WenQuanYi Micro Hei', sans-serif;
+            }
+        }
+        
+        /* 应用容器 */
+        .app-container {
+            display: flex;
+            max-width: 1400px;
+            margin: 0 auto;
+            min-height: 100vh;
+            background-color: white;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.1);
+        }
+        
+        /* 左侧编辑区域 */
+        .edit-panel {
+            width: 40%;
+            padding: 20px;
+            border-right: 1px solid var(--border-color);
+            overflow-y: auto;
+            background-color: #fafafa;
+        }
+        
+        /* 右侧预览区域 */
+        .preview-panel {
+            width: 60%;
+            padding: 20px;
+            overflow-y: auto;
+            background-color: #f0f2f5;
+        }
+        
+        /* 简历预览容器 */
+        .resume-preview {
+            max-width: 800px;
+            margin: 0 auto;
+            background-color: var(--background-color);
+            box-shadow: 0 0 15px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+        
+        /* 简历头部 */
+        .resume-header {
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+            color: white;
+            padding: 30px;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+        
+        /* 个人头像 */
+        .profile-image {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            background-color: rgba(255, 255, 255, 0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 40px;
+            color: white;
+        }
+        
+        .profile-image img {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            object-fit: cover;
+        }
+        
+        /* 个人基本信息 */
+        .basic-info {
+            flex: 1;
+        }
+        
+        .name {
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 5px;
+        }
+        
+        .title {
+            font-size: 1.1rem;
+            opacity: 0.9;
+            margin-bottom: 10px;
+        }
+        
+        .contact-info {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            font-size: 0.9rem;
+            opacity: 0.8;
+        }
+        
+        /* 简历主体内容 */
+        .resume-body {
+            padding: 30px;
+        }
+        
+        /* 简历区块 */
+        .resume-section {
+            margin-bottom: 30px;
+        }
+        
+        .resume-section:last-child {
+            margin-bottom: 0;
+        }
+        
+        /* 区块标题 */
+        .section-title {
+            color: var(--section-header);
+            font-size: 1.4rem;
+            font-weight: 700;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .section-title::before {
+            content: '';
+            width: 5px;
+            height: 25px;
+            background-color: var(--primary-color);
+            border-radius: 2px;
+        }
+        
+        /* 个人简介 */
+        .summary {
+            color: var(--text-secondary);
+            line-height: 1.8;
+        }
+        
+        /* 经历项目样式 */
+        .experience-item {
+            margin-bottom: 20px;
+        }
+        
+        .experience-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 5px;
+        }
+        
+        .experience-title {
+            font-weight: 700;
+            font-size: 1.1rem;
+            color: var(--text-primary);
+        }
+        
+        .experience-date {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }
+        
+        .experience-company {
+            font-weight: 600;
+            color: var(--primary-color);
+            margin-bottom: 8px;
+        }
+        
+        .experience-description {
+            color: var(--text-secondary);
+            line-height: 1.6;
+            margin-left: 0;
+        }
+        
+        /* 教育背景 */
+        .education-item {
+            margin-bottom: 20px;
+        }
+        
+        .education-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 5px;
+        }
+        
+        .education-degree {
+            font-weight: 700;
+            font-size: 1.1rem;
+            color: var(--text-primary);
+        }
+        
+        .education-date {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }
+        
+        .education-school {
+            font-weight: 600;
+            color: var(--primary-color);
+            margin-bottom: 8px;
+        }
+        
+        /* 技能标签 */
+        .skills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        
+        .skill-tag {
+            background-color: var(--primary-light);
+            color: var(--primary-dark);
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+        
+        /* 个人特质 */
+        .personal-traits {
+            list-style-type: none;
+            margin-left: 0;
+        }
+        
+        .trait-item {
+            margin-bottom: 15px;
+            padding-left: 25px;
+            position: relative;
+            color: var(--text-secondary);
+        }
+        
+        .trait-item::before {
+            content: '✨';
+            position: absolute;
+            left: 0;
+            color: var(--primary-color);
+        }
+        
+        /* 左侧编辑面板样式 */
+        .edit-section {
+            margin-bottom: 30px;
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+        }
+        
+        .edit-section h3 {
+            margin-bottom: 15px;
+            color: var(--text-primary);
+            font-size: 1.2rem;
+            font-weight: 700;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+            color: var(--text-primary);
+            font-size: 0.9rem;
+        }
+        
+        .form-group input,
+        .form-group textarea,
+        .form-group select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            font-size: 1rem;
+            color: var(--text-primary);
+            transition: all 0.3s ease;
+        }
+        
+        .form-group input:focus,
+        .form-group textarea:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.2);
+        }
+        
+        .form-group textarea {
+            resize: vertical;
+            min-height: 100px;
+        }
+        
+        .form-row {
+            display: flex;
+            gap: 15px;
+        }
+        
+        .form-row .form-group {
+            flex: 1;
+            margin-bottom: 20px;
+        }
+        
+        /* 按钮样式 */
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            display: inline-block;
+            text-align: center;
+        }
+        
+        .btn-primary {
+            background-color: var(--primary-color);
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background-color: var(--primary-dark);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+        }
+        
+        .btn-secondary {
+            background-color: #ecf0f1;
+            color: var(--text-primary);
+        }
+        
+        .btn-secondary:hover {
+            background-color: #bdc3c7;
+        }
+        
+        .btn-danger {
+            background-color: #e74c3c;
+            color: white;
+        }
+        
+        .btn-danger:hover {
+            background-color: #c0392b;
+        }
+        
+        /* 按钮组 */
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        
+        /* 富文本编辑器样式 */
+        .editor-container {
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        
+        /* 经验项目管理 */
+        .experience-manager {
+            margin-top: 15px;
+        }
+        
+        .experience-item-edit {
+            background-color: #f9f9f9;
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            border: 1px solid var(--border-color);
+        }
+        
+        /* 主题选择器 */
+        .theme-selector {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .theme-option {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 3px solid transparent;
+            transition: all 0.3s ease;
+        }
+        
+        .theme-option:hover {
+            transform: scale(1.1);
+        }
+        
+        .theme-option.active {
+            border-color: #3498db;
+            transform: scale(1.1);
+        }
+        
+        .theme-blue {
+            background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
+        }
+        
+        .theme-green {
+            background: linear-gradient(135deg, #2ecc71 0%, #27ae60 100%);
+        }
+        
+        .theme-orange {
+            background: linear-gradient(135deg, #e67e22 0%, #d35400 100%);
+        }
+        
+        .theme-purple {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        /* 导出按钮区域 */
+        .export-section {
+            background-color: var(--primary-light);
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 30px;
+        }
+        
+        /* 响应式设计 */
+        @media (max-width: 992px) {
+            .app-container {
+                flex-direction: column;
+            }
+            
+            .edit-panel,
+            .preview-panel {
+                width: 100%;
+                padding: 15px;
+            }
+            
+            .edit-panel {
+                border-right: none;
+                border-bottom: 1px solid var(--border-color);
+                order: 1;
+            }
+            
+            .preview-panel {
+                order: 2;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            /* 简历样式优化 */
+            .resume-header {
+                flex-direction: column;
+                text-align: center;
+                padding: 20px;
+            }
+            
+            .profile-image {
+                width: 80px;
+                height: 80px;
+                font-size: 32px;
+            }
+            
+            .name {
+                font-size: 1.5rem;
+            }
+            
+            .title {
+                font-size: 1rem;
+            }
+            
+            .contact-info {
+                justify-content: center;
+                font-size: 0.8rem;
+            }
+            
+            .resume-body,
+            .resume-header {
+                padding: 20px;
+            }
+            
+            .section-title {
+                font-size: 1.2rem;
+            }
+            
+            .experience-header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 5px;
+            }
+            
+            /* 编辑器样式优化 */
+            .edit-section {
+                padding: 15px;
+                margin-bottom: 20px;
+            }
+            
+            .form-row {
+                flex-direction: column;
+                gap: 10px;
+            }
+            
+            .form-group {
+                margin-bottom: 15px;
+            }
+            
+            .theme-selector {
+                gap: 10px;
+            }
+            
+            .theme-option {
+                width: 40px;
+                height: 40px;
+            }
+            
+            /* 按钮样式优化 */
+            .btn {
+                padding: 8px 16px;
+                font-size: 0.9rem;
+            }
+            
+            .btn-group {
+                flex-direction: column;
+                gap: 8px;
+            }
+            
+            /* 富文本编辑器优化 */
+            #summaryEditor {
+                height: 150px !important;
+            }
+            
+            /* 操作指引优化 */
+            .edit-section ul {
+                margin-left: 15px;
+                font-size: 0.9rem;
+            }
+        }
+        
+        @media (max-width: 480px) {
+            body {
+                font-size: 14px;
+            }
+            
+            .resume-body {
+                padding: 15px;
+            }
+            
+            .skill-tag {
+                padding: 6px 12px;
+                font-size: 0.8rem;
+            }
+            
+            .trait-item {
+                padding-left: 20px;
+                font-size: 0.9rem;
+            }
+        }
+        
+        /* 自动保存提示 */
+        .auto-save {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background-color: rgba(52, 152, 219, 0.9);
+            color: white;
+            padding: 12px 20px;
+            border-radius: 4px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            z-index: 1000;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+        
+        .auto-save.show {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+    <!-- 应用主容器 -->
+    <div class="app-container">
+        <!-- 左侧编辑面板 -->
+        <div class="edit-panel">
+            <h2 style="margin-bottom: 20px; color: var(--text-primary);">简历编辑器</h2>
+            
+            <!-- 操作指引 -->
+            <div class="edit-section" style="background-color: var(--primary-light); border-left: 4px solid var(--primary-color);">
+                <h3 style="color: var(--primary-dark);">操作指引</h3>
+                <ul style="margin-left: 20px; color: var(--text-secondary);">
+                    <li>1. 选择主题和模板，或直接编辑内容</li>
+                    <li>2. 点击各板块进行内容编辑</li>
+                    <li>3. 使用富文本编辑器格式化文本（加粗、斜体、列表等）</li>
+                    <li>4. 实时预览编辑效果</li>
+                    <li>5. 完成后点击"导出为PDF"保存简历</li>
+                    <li>6. 系统会自动保存您的编辑内容</li>
+                </ul>
+            </div>
+            
+            <!-- 主题选择 -->
+            <div class="edit-section">
+                <h3>主题选择</h3>
+                <div class="theme-selector">
+                    <div class="theme-option theme-purple active" data-theme="default"></div>
+                    <div class="theme-option theme-blue" data-theme="blue"></div>
+                    <div class="theme-option theme-green" data-theme="green"></div>
+                    <div class="theme-option theme-orange" data-theme="orange"></div>
+                </div>
+            </div>
+            
+            <!-- 模板选择 -->
+            <div class="edit-section">
+                <h3>模板选择</h3>
+                <div class="form-group">
+                    <label for="templateSelect">选择简历模板</label>
+                    <select id="templateSelect" class="form-control">
+                        <option value="default">通用基础模板</option>
+                        <option value="technical">技术专业模板</option>
+                        <option value="business">商务管理模板</option>
+                        <option value="creative">创意设计模板</option>
+                    </select>
+                </div>
+                <button class="btn btn-primary" onclick="applyTemplate()">应用模板</button>
+            </div>
+            
+            <!-- 基本信息 -->
+            <div class="edit-section">
+                <h3>基本信息</h3>
+                
+                <div class="form-group">
+                    <label for="profileImage">个人照片</label>
+                    <input type="file" id="profileImage" accept="image/*">
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="name">姓名</label>
+                        <input type="text" id="name" placeholder="请输入姓名" value="马化腾">
+                    </div>
+                    <div class="form-group">
+                        <label for="title">职位</label>
+                        <input type="text" id="title" placeholder="请输入职位" value="首席执行官">
+                    </div>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="email">邮箱</label>
+                        <input type="email" id="email" placeholder="请输入邮箱" value="contact@example.com">
+                    </div>
+                    <div class="form-group">
+                        <label for="phone">电话</label>
+                        <input type="tel" id="phone" placeholder="请输入电话" value="138********">
+                    </div>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="location">地点</label>
+                        <input type="text" id="location" placeholder="请输入地点" value="广东汕头">
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="summary">个人简介</label>
+                    <div class="editor-container">
+                        <div id="summaryEditor" style="height: 200px;"></div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 工作经历 -->
+            <div class="edit-section">
+                <h3>工作经历</h3>
+                <div id="workExperienceContainer">
+                    <!-- 工作经历项目 -->
+                    <div class="experience-item-edit">
+                        <div class="form-group">
+                            <label>公司名称</label>
+                            <input type="text" class="exp-company" placeholder="请输入公司名称" value="腾讯控股有限公司">
+                        </div>
+                        <div class="form-group">
+                            <label>职位</label>
+                            <input type="text" class="exp-title" placeholder="请输入职位" value="首席执行官">
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>开始时间</label>
+                                <input type="text" class="exp-start" placeholder="请输入开始时间" value="2005年03月">
+                            </div>
+                            <div class="form-group">
+                                <label>结束时间</label>
+                                <input type="text" class="exp-end" placeholder="请输入结束时间" value="至今">
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>工作描述</label>
+                            <textarea class="exp-description" placeholder="请输入工作描述">领导腾讯从创业企业发展成为全球领先的互联网公司，推动QQ、微信等产品的创新发展</textarea>
+                        </div>
+                        <button class="btn btn-danger btn-sm" onclick="removeExperience(this)">删除</button>
+                    </div>
+                    
+                    <div class="experience-item-edit">
+                        <div class="form-group">
+                            <label>公司名称</label>
+                            <input type="text" class="exp-company" placeholder="请输入公司名称" value="深圳腾讯计算机系统有限公司">
+                        </div>
+                        <div class="form-group">
+                            <label>职位</label>
+                            <input type="text" class="exp-title" placeholder="请输入职位" value="创始人兼董事局主席">
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>开始时间</label>
+                                <input type="text" class="exp-start" placeholder="请输入开始时间" value="1998年11月">
+                            </div>
+                            <div class="form-group">
+                                <label>结束时间</label>
+                                <input type="text" class="exp-end" placeholder="请输入结束时间" value="2005年02月">
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>工作描述</label>
+                            <textarea class="exp-description" placeholder="请输入工作描述">创立腾讯公司，开发QQ即时通讯软件，建立中国最大的互联网社交平台</textarea>
+                        </div>
+                        <button class="btn btn-danger btn-sm" onclick="removeExperience(this)">删除</button>
+                    </div>
+                </div>
+                <button class="btn btn-primary" onclick="addExperience()">添加工作经历</button>
+            </div>
+            
+            <!-- 教育背景 -->
+            <div class="edit-section">
+                <h3>教育背景</h3>
+                <div id="educationContainer">
+                    <!-- 教育经历项目 -->
+                    <div class="experience-item-edit">
+                        <div class="form-group">
+                            <label>学校名称</label>
+                            <input type="text" class="edu-school" placeholder="请输入学校名称" value="深圳大学">
+                        </div>
+                        <div class="form-group">
+                            <label>专业</label>
+                            <input type="text" class="edu-major" placeholder="请输入专业" value="计算机科学与技术">
+                        </div>
+                        <div class="form-group">
+                            <label>学位</label>
+                            <input type="text" class="edu-degree" placeholder="请输入学位" value="学士">
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>开始时间</label>
+                                <input type="text" class="edu-start" placeholder="请输入开始时间" value="1989年09月">
+                            </div>
+                            <div class="form-group">
+                                <label>结束时间</label>
+                                <input type="text" class="edu-end" placeholder="请输入结束时间" value="1993年06月">
+                            </div>
+                        </div>
+                        <button class="btn btn-danger btn-sm" onclick="removeEducation(this)">删除</button>
+                    </div>
+                </div>
+                <button class="btn btn-primary" onclick="addEducation()">添加教育经历</button>
+            </div>
+            
+            <!-- 项目经验 -->
+            <div class="edit-section">
+                <h3>项目经验</h3>
+                <div id="projectContainer">
+                    <!-- 项目经验项目 -->
+                    <div class="experience-item-edit">
+                        <div class="form-group">
+                            <label>项目名称</label>
+                            <input type="text" class="proj-name" placeholder="请输入项目名称" value="微信平台">
+                        </div>
+                        <div class="form-group">
+                            <label>职位</label>
+                            <input type="text" class="proj-role" placeholder="请输入职位" value="产品总负责人">
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>开始时间</label>
+                                <input type="text" class="proj-start" placeholder="请输入开始时间" value="2011年01月">
+                            </div>
+                            <div class="form-group">
+                                <label>结束时间</label>
+                                <input type="text" class="proj-end" placeholder="请输入结束时间" value="至今">
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>项目描述</label>
+                            <textarea class="proj-description" placeholder="请输入项目描述">打造全球最大的移动社交和支付平台，用户超过12亿，改变了人们的沟通方式</textarea>
+                        </div>
+                        <button class="btn btn-danger btn-sm" onclick="removeProject(this)">删除</button>
+                    </div>
+                    
+                    <div class="experience-item-edit">
+                        <div class="form-group">
+                            <label>项目名称</label>
+                            <input type="text" class="proj-name" placeholder="请输入项目名称" value="QQ即时通讯">
+                        </div>
+                        <div class="form-group">
+                            <label>职位</label>
+                            <input type="text" class="proj-role" placeholder="请输入职位" value="创始人">
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>开始时间</label>
+                                <input type="text" class="proj-start" placeholder="请输入开始时间" value="1999年02月">
+                            </div>
+                            <div class="form-group">
+                                <label>结束时间</label>
+                                <input type="text" class="proj-end" placeholder="请输入结束时间" value="至今">
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>项目描述</label>
+                            <textarea class="proj-description" placeholder="请输入项目描述">开发并运营中国最早的即时通讯软件，最高同时在线用户超过1亿</textarea>
+                        </div>
+                        <button class="btn btn-danger btn-sm" onclick="removeProject(this)">删除</button>
+                    </div>
+                </div>
+                <button class="btn btn-primary" onclick="addProject()">添加项目经验</button>
+            </div>
+            
+            <!-- 技能专长 -->
+            <div class="edit-section">
+                <h3>技能专长</h3>
+                <div class="form-group">
+                    <label for="skills">技能标签（用逗号分隔）</label>
+                    <input type="text" id="skills" placeholder="请输入技能标签，用逗号分隔" value="产品战略,互联网运营,团队管理,商业模式创新,用户体验设计,市场分析,融资谈判,企业管理,技术决策,生态建设">
+                </div>
+            </div>
+            
+            <!-- 个人特质 -->
+            <div class="edit-section">
+                <h3>个人特质</h3>
+                <div id="traitsContainer">
+                    <!-- 个人特质项目 -->
+                    <div class="experience-item-edit">
+                        <div class="form-group">
+                            <label>特质名称</label>
+                            <input type="text" class="trait-name" placeholder="请输入特质名称" value="战略眼光">
+                        </div>
+                        <div class="form-group">
+                            <label>特质描述</label>
+                            <textarea class="trait-description" placeholder="请输入特质描述">具有敏锐的市场洞察力和前瞻性的战略思维，能够准确把握互联网发展趋势，引领行业创新方向</textarea>
+                        </div>
+                        <button class="btn btn-danger btn-sm" onclick="removeTrait(this)">删除</button>
+                    </div>
+                    
+                    <div class="experience-item-edit">
+                        <div class="form-group">
+                            <label>特质名称</label>
+                            <input type="text" class="trait-name" placeholder="请输入特质名称" value="产品理念">
+                        </div>
+                        <div class="form-group">
+                            <label>特质描述</label>
+                            <textarea class="trait-description" placeholder="请输入特质描述">坚持以用户为中心的产品哲学，注重用户体验，打造了一系列深受用户喜爱的产品</textarea>
+                        </div>
+                        <button class="btn btn-danger btn-sm" onclick="removeTrait(this)">删除</button>
+                    </div>
+                    
+                    <div class="experience-item-edit">
+                        <div class="form-group">
+                            <label>特质名称</label>
+                            <input type="text" class="trait-name" placeholder="请输入特质名称" value="领导力">
+                        </div>
+                        <div class="form-group">
+                            <label>特质描述</label>
+                            <textarea class="trait-description" placeholder="请输入特质描述">具有强大的团队凝聚力和执行力，能够激励和带领团队在竞争激烈的市场中保持领先地位</textarea>
+                        </div>
+                        <button class="btn btn-danger btn-sm" onclick="removeTrait(this)">删除</button>
+                    </div>
+                </div>
+                <button class="btn btn-primary" onclick="addTrait()">添加个人特质</button>
+            </div>
+            
+            <!-- 导出选项 -->
+            <div class="edit-section export-section">
+                <h3>导出选项</h3>
+                <div class="btn-group">
+                    <button class="btn btn-primary" onclick="generatePDF()">导出为PDF（html2pdf）</button>
+                    <button class="btn btn-primary" onclick="generatePDFWithPrint()">导出为PDF（打印）</button>
+                    <button class="btn btn-secondary" onclick="resetForm()">重置表单</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 右侧预览面板 -->
+        <div class="preview-panel">
+            <h2 style="margin-bottom: 20px; color: var(--text-primary);">简历预览</h2>
+            <div class="resume-preview resume-theme-default" id="resumePreview">
+                <!-- 简历头部 -->
+                <div class="resume-header">
+                    <div class="profile-image" id="previewImage">
+                        👤
+                    </div>
+                    <div class="basic-info">
+                        <h1 class="name" id="previewName">马化腾</h1>
+                        <div class="title" id="previewTitle">首席执行官</div>
+                        <div class="contact-info" id="previewContact">
+                            <span>📧 contact@example.com</span>
+                            <span>📱 138********</span>
+                            <span>📍 广东汕头</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 简历主体 -->
+                <div class="resume-body">
+                    <!-- 个人简介 -->
+                    <div class="resume-section">
+                        <h2 class="section-title">个人简介</h2>
+                        <div class="summary" id="previewSummary">
+                            互联网产业领袖，拥有20年以上的技术和管理经验。深刻理解用户需求，致力于打造优质的互联网产品和服务。具有卓越的战略眼光和创新精神，带领团队在激烈的市场竞争中保持领先地位。
+                        </div>
+                    </div>
+                    
+                    <!-- 工作经历 -->
+                    <div class="resume-section">
+                        <h2 class="section-title">工作经历</h2>
+                        <div id="previewWorkExperience">
+                            <div class="experience-item">
+                                <div class="experience-header">
+                                    <div class="experience-title">首席执行官</div>
+                                    <div class="experience-date">2005年03月 - 至今</div>
+                                </div>
+                                <div class="experience-company">腾讯控股有限公司</div>
+                                <div class="experience-description">领导腾讯从创业企业发展成为全球领先的互联网公司，推动QQ、微信等产品的创新发展</div>
+                            </div>
+                            
+                            <div class="experience-item">
+                                <div class="experience-header">
+                                    <div class="experience-title">创始人兼董事局主席</div>
+                                    <div class="experience-date">1998年11月 - 2005年02月</div>
+                                </div>
+                                <div class="experience-company">深圳腾讯计算机系统有限公司</div>
+                                <div class="experience-description">创立腾讯公司，开发QQ即时通讯软件，建立中国最大的互联网社交平台</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 教育背景 -->
+                    <div class="resume-section">
+                        <h2 class="section-title">教育背景</h2>
+                        <div id="previewEducation">
+                            <div class="experience-item">
+                                <div class="experience-header">
+                                    <div class="experience-title">学士 - 计算机科学与技术</div>
+                                    <div class="experience-date">1989年09月 - 1993年06月</div>
+                                </div>
+                                <div class="experience-company">深圳大学</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 项目经验 -->
+                    <div class="resume-section">
+                        <h2 class="section-title">项目经验</h2>
+                        <div id="previewProjects">
+                            <div class="experience-item">
+                                <div class="experience-header">
+                                    <div class="experience-title">微信平台</div>
+                                    <div class="experience-date">2011年01月 - 至今</div>
+                                </div>
+                                <div class="experience-company">产品总负责人</div>
+                                <div class="experience-description">打造全球最大的移动社交和支付平台，用户超过12亿，改变了人们的沟通方式</div>
+                            </div>
+                            
+                            <div class="experience-item">
+                                <div class="experience-header">
+                                    <div class="experience-title">QQ即时通讯</div>
+                                    <div class="experience-date">1999年02月 - 至今</div>
+                                </div>
+                                <div class="experience-company">创始人</div>
+                                <div class="experience-description">开发并运营中国最早的即时通讯软件，最高同时在线用户超过1亿</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 技能专长 -->
+                    <div class="resume-section">
+                        <h2 class="section-title">技能专长</h2>
+                        <div class="skills" id="previewSkills">
+                            <span class="skill-tag">产品战略</span>
+                            <span class="skill-tag">互联网运营</span>
+                            <span class="skill-tag">团队管理</span>
+                            <span class="skill-tag">商业模式创新</span>
+                            <span class="skill-tag">用户体验设计</span>
+                            <span class="skill-tag">市场分析</span>
+                            <span class="skill-tag">融资谈判</span>
+                            <span class="skill-tag">企业管理</span>
+                            <span class="skill-tag">技术决策</span>
+                            <span class="skill-tag">生态建设</span>
+                        </div>
+                    </div>
+                    
+                    <!-- 个人特质 -->
+                    <div class="resume-section">
+                        <h2 class="section-title">个人特质</h2>
+                        <ul class="personal-traits" id="previewTraits">
+                            <li class="trait-item">
+                                <strong>战略眼光</strong><br>
+                                具有敏锐的市场洞察力和前瞻性的战略思维，能够准确把握互联网发展趋势，引领行业创新方向
+                            </li>
+                            <li class="trait-item">
+                                <strong>产品理念</strong><br>
+                                坚持以用户为中心的产品哲学，注重用户体验，打造了一系列深受用户喜爱的产品
+                            </li>
+                            <li class="trait-item">
+                                <strong>领导力</strong><br>
+                                具有强大的团队凝聚力和执行力，能够激励和带领团队在竞争激烈的市场中保持领先地位
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 自动保存提示 -->
+    <div class="auto-save" id="autoSave">自动保存成功！</div>
+    
+    <script>
+        // 全局变量
+        let resumeData = {};
+        let autoSaveTimer = null;
+        let quillEditors = {};
+        
+        // 初始化
+        function init() {
+            // 初始化富文本编辑器
+            initQuillEditors();
+            
+            // 加载本地存储数据
+            loadFromLocalStorage();
+            
+            // 加载保存的主题
+            loadSavedTheme();
+            
+            // 绑定表单事件
+            bindFormEvents();
+            
+            // 绑定主题选择事件
+            bindThemeEvents();
+            
+            // 更新预览
+            updatePreview();
+        }
+        
+        // 简历模板数据
+        const resumeTemplates = {
+            default: {
+                name: '张三',
+                title: '求职意向',
+                email: 'zhangsan@example.com',
+                phone: '138********',
+                location: '北京市',
+                summary: '<p>积极向上，勤奋好学，具有良好的团队合作精神和沟通能力。</p><p>拥有扎实的专业基础和较强的学习能力，能够快速适应新环境。</p>',
+                skills: '团队协作,沟通能力,学习能力,解决问题',
+                workExperience: [],
+                education: [],
+                projects: [],
+                traits: []
+            },
+            technical: {
+                name: '李四',
+                title: '高级软件工程师',
+                email: 'lisi@example.com',
+                phone: '139********',
+                location: '上海市',
+                summary: '<p>拥有5年以上软件开发经验，精通多种编程语言和框架。</p><p>熟悉软件开发生命周期，具有良好的代码质量意识和团队协作精神。</p>',
+                skills: 'JavaScript,Python,Java,React,Vue,Node.js,数据库设计,系统架构',
+                workExperience: [{
+                    company: '科技有限公司',
+                    title: '软件工程师',
+                    start: '2020年01月',
+                    end: '至今',
+                    description: '负责公司核心产品的开发和维护，参与技术架构设计和优化。' 
+                }],
+                education: [{
+                    school: '重点大学',
+                    major: '计算机科学与技术',
+                    degree: '硕士',
+                    start: '2016年09月',
+                    end: '2019年06月' 
+                }],
+                projects: [{
+                    name: '电商平台开发',
+                    role: '前端开发',
+                    start: '2021年03月',
+                    end: '2021年12月',
+                    description: '使用React和Node.js开发电商平台，实现了商品管理、订单管理、支付等功能。' 
+                }],
+                traits: [{
+                    name: '技术能力',
+                    description: '精通多种编程语言和框架，能够快速解决技术难题。' 
+                }, {
+                    name: '学习能力',
+                    description: '保持学习新技术的热情，能够快速适应新环境和新技术栈。' 
+                }]
+            },
+            business: {
+                name: '王五',
+                title: '高级产品经理',
+                email: 'wangwu@example.com',
+                phone: '137********',
+                location: '广州市',
+                summary: '<p>拥有8年以上产品管理经验，擅长产品规划、需求分析和项目管理。</p><p>具有良好的商业敏感度和用户思维，能够打造符合市场需求的产品。</p>',
+                skills: '产品规划,需求分析,项目管理,市场调研,用户研究,数据分析',
+                workExperience: [{
+                    company: '互联网公司',
+                    title: '产品经理',
+                    start: '2018年05月',
+                    end: '至今',
+                    description: '负责公司核心产品的规划和迭代，协调开发、设计、运营等团队，推动产品上线和优化。' 
+                }],
+                education: [{
+                    school: '知名大学',
+                    major: '工商管理',
+                    degree: '学士',
+                    start: '2010年09月',
+                    end: '2014年06月' 
+                }],
+                projects: [{
+                    name: '移动应用开发',
+                    role: '产品负责人',
+                    start: '2019年02月',
+                    end: '2020年06月',
+                    description: '主导移动应用的产品规划和设计，从0到1打造了一款用户量超过100万的应用。' 
+                }],
+                traits: [{
+                    name: '沟通协调',
+                    description: '擅长跨团队沟通和协调，能够有效推动项目进展。' 
+                }, {
+                    name: '商业思维',
+                    description: '具有良好的商业敏感度，能够从市场角度思考产品设计。' 
+                }]
+            },
+            creative: {
+                name: '赵六',
+                title: '资深设计师',
+                email: 'zhaoliu@example.com',
+                phone: '136********',
+                location: '深圳市',
+                summary: '<p>拥有6年以上设计经验，擅长UI/UX设计和品牌设计。</p><p>具有良好的审美能力和创新思维，能够打造符合用户需求的设计作品。</p>',
+                skills: 'UI设计,UX设计,品牌设计,平面设计,原型设计,设计工具',
+                workExperience: [{
+                    company: '设计公司',
+                    title: '设计师',
+                    start: '2019年03月',
+                    end: '至今',
+                    description: '负责客户项目的设计工作，包括UI设计、UX设计和品牌设计等。' 
+                }],
+                education: [{
+                    school: '艺术学院',
+                    major: '视觉传达设计',
+                    degree: '学士',
+                    start: '2013年09月',
+                    end: '2017年06月' 
+                }],
+                projects: [{
+                    name: '品牌设计项目',
+                    role: '主设计师',
+                    start: '2020年05月',
+                    end: '2020年10月',
+                    description: '为客户打造完整的品牌形象，包括Logo设计、VI设计和宣传物料设计。' 
+                }],
+                traits: [{
+                    name: '创新思维',
+                    description: '具有良好的创新思维，能够提供独特的设计方案。' 
+                }, {
+                    name: '细节把控',
+                    description: '注重设计细节，追求完美的用户体验。' 
+                }]
+            }
+        };
+        
+        // 初始化富文本编辑器
+        function initQuillEditors() {
+            // 个人简介编辑器
+            quillEditors.summary = new Quill('#summaryEditor', {
+                theme: 'snow',
+                modules: {
+                    toolbar: [
+                        ['bold', 'italic', 'underline', 'strike'],        // 文本格式
+                        [{ 'list': 'ordered'}, { 'list': 'bullet' }],     // 列表
+                        [{ 'indent': '-1'}, { 'indent': '+1' }],          // 缩进
+                        ['clean']                                         // 清除格式
+                    ]
+                },
+                placeholder: '请输入个人简介...'
+            });
+            
+            // 监听编辑器内容变化
+            quillEditors.summary.on('text-change', debounce(updatePreview, 500));
+        }
+        
+        // 应用模板
+        function applyTemplate() {
+            const templateSelect = document.getElementById('templateSelect');
+            const templateName = templateSelect.value;
+            const templateData = resumeTemplates[templateName];
+            
+            if (templateData) {
+                // 填充基本信息
+                document.getElementById('name').value = templateData.name;
+                document.getElementById('title').value = templateData.title;
+                document.getElementById('email').value = templateData.email;
+                document.getElementById('phone').value = templateData.phone;
+                document.getElementById('location').value = templateData.location;
+                
+                // 填充富文本编辑器
+                quillEditors.summary.root.innerHTML = templateData.summary;
+                
+                document.getElementById('skills').value = templateData.skills;
+                
+                // 加载工作经历
+                loadWorkExperience(templateData.workExperience);
+                
+                // 加载教育背景
+                loadEducation(templateData.education);
+                
+                // 加载项目经验
+                loadProjects(templateData.projects);
+                
+                // 加载个人特质
+                loadTraits(templateData.traits);
+                
+                // 更新预览
+                updatePreview();
+                
+                // 显示提示
+                alert('模板已应用，您可以在此基础上进行修改。');
+            }
+        }
+        
+        // 绑定表单事件
+        function bindFormEvents() {
+            // 基本信息输入事件
+            document.querySelectorAll('input, textarea').forEach(input => {
+                input.addEventListener('input', debounce(updatePreview, 500));
+            });
+            
+            // 文件上传事件
+            document.getElementById('profileImage').addEventListener('change', handleImageUpload);
+        }
+        
+        // 防抖函数
+        function debounce(func, wait) {
+            let timeout;
+            return function executedFunction(...args) {
+                const later = () => {
+                    clearTimeout(timeout);
+                    func(...args);
+                };
+                clearTimeout(timeout);
+                timeout = setTimeout(later, wait);
+            };
+        }
+        
+        // 处理图片上传
+        function handleImageUpload(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const previewImage = document.getElementById('previewImage');
+                    previewImage.innerHTML = `<img src="${e.target.result}" alt="Profile Image">`;
+                    autoSave();
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+        
+        // 更新预览
+        function updatePreview() {
+            // 更新基本信息
+            document.getElementById('previewName').textContent = document.getElementById('name').value;
+            document.getElementById('previewTitle').textContent = document.getElementById('title').value;
+            document.getElementById('previewSummary').innerHTML = quillEditors.summary.root.innerHTML;
+            
+            // 更新联系方式
+            const email = document.getElementById('email').value;
+            const phone = document.getElementById('phone').value;
+            const location = document.getElementById('location').value;
+            document.getElementById('previewContact').innerHTML = `
+                <span>📧 ${email}</span>
+                <span>📱 ${phone}</span>
+                <span>📍 ${location}</span>
+            `;
+            
+            // 更新工作经历
+            updateWorkExperiencePreview();
+            
+            // 更新教育背景
+            updateEducationPreview();
+            
+            // 更新项目经验
+            updateProjectsPreview();
+            
+            // 更新技能专长
+            updateSkillsPreview();
+            
+            // 更新个人特质
+            updateTraitsPreview();
+            
+            // 自动保存
+            autoSave();
+        }
+        
+        // 更新工作经历预览
+        function updateWorkExperiencePreview() {
+            const container = document.getElementById('workExperienceContainer');
+            const previewContainer = document.getElementById('previewWorkExperience');
+            const items = container.querySelectorAll('.experience-item-edit');
+            
+            let html = '';
+            items.forEach(item => {
+                const company = item.querySelector('.exp-company').value;
+                const title = item.querySelector('.exp-title').value;
+                const start = item.querySelector('.exp-start').value;
+                const end = item.querySelector('.exp-end').value;
+                const description = item.querySelector('.exp-description').value;
+                
+                if (company || title) {
+                    html += `
+                        <div class="experience-item">
+                            <div class="experience-header">
+                                <div class="experience-title">${title}</div>
+                                <div class="experience-date">${start} - ${end}</div>
+                            </div>
+                            <div class="experience-company">${company}</div>
+                            <div class="experience-description">${description}</div>
+                        </div>
+                    `;
+                }
+            });
+            
+            previewContainer.innerHTML = html;
+        }
+        
+        // 更新教育背景预览
+        function updateEducationPreview() {
+            const container = document.getElementById('educationContainer');
+            const previewContainer = document.getElementById('previewEducation');
+            const items = container.querySelectorAll('.experience-item-edit');
+            
+            let html = '';
+            items.forEach(item => {
+                const school = item.querySelector('.edu-school').value;
+                const major = item.querySelector('.edu-major').value;
+                const degree = item.querySelector('.edu-degree').value;
+                const start = item.querySelector('.edu-start').value;
+                const end = item.querySelector('.edu-end').value;
+                
+                if (school) {
+                    html += `
+                        <div class="experience-item">
+                            <div class="experience-header">
+                                <div class="experience-title">${degree} - ${major}</div>
+                                <div class="experience-date">${start} - ${end}</div>
+                            </div>
+                            <div class="experience-company">${school}</div>
+                        </div>
+                    `;
+                }
+            });
+            
+            previewContainer.innerHTML = html;
+        }
+        
+        // 更新项目经验预览
+        function updateProjectsPreview() {
+            const container = document.getElementById('projectContainer');
+            const previewContainer = document.getElementById('previewProjects');
+            const items = container.querySelectorAll('.experience-item-edit');
+            
+            let html = '';
+            items.forEach(item => {
+                const name = item.querySelector('.proj-name').value;
+                const role = item.querySelector('.proj-role').value;
+                const start = item.querySelector('.proj-start').value;
+                const end = item.querySelector('.proj-end').value;
+                const description = item.querySelector('.proj-description').value;
+                
+                if (name) {
+                    html += `
+                        <div class="experience-item">
+                            <div class="experience-header">
+                                <div class="experience-title">${name}</div>
+                                <div class="experience-date">${start} - ${end}</div>
+                            </div>
+                            <div class="experience-company">${role}</div>
+                            <div class="experience-description">${description}</div>
+                        </div>
+                    `;
+                }
+            });
+            
+            previewContainer.innerHTML = html;
+        }
+        
+        // 更新技能专长预览
+        function updateSkillsPreview() {
+            const skillsInput = document.getElementById('skills').value;
+            const previewContainer = document.getElementById('previewSkills');
+            
+            const skills = skillsInput.split(',').map(skill => skill.trim()).filter(skill => skill);
+            let html = '';
+            skills.forEach(skill => {
+                html += `<span class="skill-tag">${skill}</span>`;
+            });
+            
+            previewContainer.innerHTML = html;
+        }
+        
+        // 更新个人特质预览
+        function updateTraitsPreview() {
+            const container = document.getElementById('traitsContainer');
+            const previewContainer = document.getElementById('previewTraits');
+            const items = container.querySelectorAll('.experience-item-edit');
+            
+            let html = '';
+            items.forEach(item => {
+                const name = item.querySelector('.trait-name').value;
+                const description = item.querySelector('.trait-description').value;
+                
+                if (name) {
+                    html += `
+                        <li class="trait-item">
+                            <strong>${name}</strong><br>
+                            ${description}
+                        </li>
+                    `;
+                }
+            });
+            
+            previewContainer.innerHTML = html;
+        }
+        
+        // 绑定主题事件
+        function bindThemeEvents() {
+            document.querySelectorAll('.theme-option').forEach(option => {
+                option.addEventListener('click', function() {
+                    // 移除所有活动状态
+                    document.querySelectorAll('.theme-option').forEach(opt => {
+                        opt.classList.remove('active');
+                    });
+                    // 添加活动状态
+                    this.classList.add('active');
+                    
+                    // 应用主题
+                    const theme = this.getAttribute('data-theme');
+                    const resumePreview = document.getElementById('resumePreview');
+                    resumePreview.className = `resume-preview resume-theme-${theme}`;
+                    
+                    // 自动保存主题设置
+                    localStorage.setItem('resumeTheme', theme);
+                });
+            });
+        }
+        
+        // 加载保存的主题
+        function loadSavedTheme() {
+            const savedTheme = localStorage.getItem('resumeTheme');
+            if (savedTheme) {
+                // 应用保存的主题
+                const resumePreview = document.getElementById('resumePreview');
+                resumePreview.className = `resume-preview resume-theme-${savedTheme}`;
+                
+                // 更新主题选择器
+                document.querySelectorAll('.theme-option').forEach(option => {
+                    option.classList.remove('active');
+                    if (option.getAttribute('data-theme') === savedTheme) {
+                        option.classList.add('active');
+                    }
+                });
+            }
+        }
+        
+        // 添加工作经历
+        function addExperience(data = {}) {
+            const container = document.getElementById('workExperienceContainer');
+            const newItem = document.createElement('div');
+            newItem.className = 'experience-item-edit';
+            newItem.innerHTML = `
+                <div class="form-group">
+                    <label>公司名称</label>
+                    <input type="text" class="exp-company" placeholder="请输入公司名称" value="${data.company || ''}">
+                </div>
+                <div class="form-group">
+                    <label>职位</label>
+                    <input type="text" class="exp-title" placeholder="请输入职位" value="${data.title || ''}">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>开始时间</label>
+                        <input type="text" class="exp-start" placeholder="请输入开始时间" value="${data.start || ''}">
+                    </div>
+                    <div class="form-group">
+                        <label>结束时间</label>
+                        <input type="text" class="exp-end" placeholder="请输入结束时间" value="${data.end || ''}">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>工作描述</label>
+                    <textarea class="exp-description" placeholder="请输入工作描述">${data.description || ''}</textarea>
+                </div>
+                <button class="btn btn-danger btn-sm" onclick="removeExperience(this)">删除</button>
+            `;
+            container.appendChild(newItem);
+            
+            // 绑定事件
+            newItem.querySelectorAll('input, textarea').forEach(input => {
+                input.addEventListener('input', debounce(updatePreview, 500));
+            });
+            
+            updatePreview();
+        }
+        
+        // 删除工作经历
+        function removeExperience(button) {
+            button.closest('.experience-item-edit').remove();
+            updatePreview();
+        }
+        
+        // 添加教育经历
+        function addEducation(data = {}) {
+            const container = document.getElementById('educationContainer');
+            const newItem = document.createElement('div');
+            newItem.className = 'experience-item-edit';
+            newItem.innerHTML = `
+                <div class="form-group">
+                    <label>学校名称</label>
+                    <input type="text" class="edu-school" placeholder="请输入学校名称" value="${data.school || ''}">
+                </div>
+                <div class="form-group">
+                    <label>专业</label>
+                    <input type="text" class="edu-major" placeholder="请输入专业" value="${data.major || ''}">
+                </div>
+                <div class="form-group">
+                    <label>学位</label>
+                    <input type="text" class="edu-degree" placeholder="请输入学位" value="${data.degree || ''}">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>开始时间</label>
+                        <input type="text" class="edu-start" placeholder="请输入开始时间" value="${data.start || ''}">
+                    </div>
+                    <div class="form-group">
+                        <label>结束时间</label>
+                        <input type="text" class="edu-end" placeholder="请输入结束时间" value="${data.end || ''}">
+                    </div>
+                </div>
+                <button class="btn btn-danger btn-sm" onclick="removeEducation(this)">删除</button>
+            `;
+            container.appendChild(newItem);
+            
+            // 绑定事件
+            newItem.querySelectorAll('input, textarea').forEach(input => {
+                input.addEventListener('input', debounce(updatePreview, 500));
+            });
+            
+            updatePreview();
+        }
+        
+        // 删除教育经历
+        function removeEducation(button) {
+            button.closest('.experience-item-edit').remove();
+            updatePreview();
+        }
+        
+        // 添加项目经验
+        function addProject(data = {}) {
+            const container = document.getElementById('projectContainer');
+            const newItem = document.createElement('div');
+            newItem.className = 'experience-item-edit';
+            newItem.innerHTML = `
+                <div class="form-group">
+                    <label>项目名称</label>
+                    <input type="text" class="proj-name" placeholder="请输入项目名称" value="${data.name || ''}">
+                </div>
+                <div class="form-group">
+                    <label>职位</label>
+                    <input type="text" class="proj-role" placeholder="请输入职位" value="${data.role || ''}">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>开始时间</label>
+                        <input type="text" class="proj-start" placeholder="请输入开始时间" value="${data.start || ''}">
+                    </div>
+                    <div class="form-group">
+                        <label>结束时间</label>
+                        <input type="text" class="proj-end" placeholder="请输入结束时间" value="${data.end || ''}">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>项目描述</label>
+                    <textarea class="proj-description" placeholder="请输入项目描述">${data.description || ''}</textarea>
+                </div>
+                <button class="btn btn-danger btn-sm" onclick="removeProject(this)">删除</button>
+            `;
+            container.appendChild(newItem);
+            
+            // 绑定事件
+            newItem.querySelectorAll('input, textarea').forEach(input => {
+                input.addEventListener('input', debounce(updatePreview, 500));
+            });
+            
+            updatePreview();
+        }
+        
+        // 删除项目经验
+        function removeProject(button) {
+            button.closest('.experience-item-edit').remove();
+            updatePreview();
+        }
+        
+        // 添加个人特质
+        function addTrait(data = {}) {
+            const container = document.getElementById('traitsContainer');
+            const newItem = document.createElement('div');
+            newItem.className = 'experience-item-edit';
+            newItem.innerHTML = `
+                <div class="form-group">
+                    <label>特质名称</label>
+                    <input type="text" class="trait-name" placeholder="请输入特质名称" value="${data.name || ''}">
+                </div>
+                <div class="form-group">
+                    <label>特质描述</label>
+                    <textarea class="trait-description" placeholder="请输入特质描述">${data.description || ''}</textarea>
+                </div>
+                <button class="btn btn-danger btn-sm" onclick="removeTrait(this)">删除</button>
+            `;
+            container.appendChild(newItem);
+            
+            // 绑定事件
+            newItem.querySelectorAll('input, textarea').forEach(input => {
+                input.addEventListener('input', debounce(updatePreview, 500));
+            });
+            
+            updatePreview();
+        }
+        
+        // 删除个人特质
+        function removeTrait(button) {
+            button.closest('.experience-item-edit').remove();
+            updatePreview();
+        }
+        
+        // 自动保存
+        function autoSave() {
+            // 收集基本信息
+            const data = {
+                name: document.getElementById('name').value,
+                title: document.getElementById('title').value,
+                email: document.getElementById('email').value,
+                phone: document.getElementById('phone').value,
+                location: document.getElementById('location').value,
+                summary: quillEditors.summary.root.innerHTML,
+                skills: document.getElementById('skills').value,
+                
+                // 收集工作经历
+                workExperience: collectWorkExperience(),
+                
+                // 收集教育背景
+                education: collectEducation(),
+                
+                // 收集项目经验
+                projects: collectProjects(),
+                
+                // 收集个人特质
+                traits: collectTraits()
+            };
+            
+            // 保存到本地存储
+            localStorage.setItem('resumeData', JSON.stringify(data));
+            
+            // 显示保存提示
+            showAutoSaveMessage();
+        }
+        
+        // 收集工作经历数据
+        function collectWorkExperience() {
+            const container = document.getElementById('workExperienceContainer');
+            const items = container.querySelectorAll('.experience-item-edit');
+            const data = [];
+            
+            items.forEach(item => {
+                data.push({
+                    company: item.querySelector('.exp-company').value,
+                    title: item.querySelector('.exp-title').value,
+                    start: item.querySelector('.exp-start').value,
+                    end: item.querySelector('.exp-end').value,
+                    description: item.querySelector('.exp-description').value
+                });
+            });
+            
+            return data;
+        }
+        
+        // 收集教育背景数据
+        function collectEducation() {
+            const container = document.getElementById('educationContainer');
+            const items = container.querySelectorAll('.experience-item-edit');
+            const data = [];
+            
+            items.forEach(item => {
+                data.push({
+                    school: item.querySelector('.edu-school').value,
+                    major: item.querySelector('.edu-major').value,
+                    degree: item.querySelector('.edu-degree').value,
+                    start: item.querySelector('.edu-start').value,
+                    end: item.querySelector('.edu-end').value
+                });
+            });
+            
+            return data;
+        }
+        
+        // 收集项目经验数据
+        function collectProjects() {
+            const container = document.getElementById('projectContainer');
+            const items = container.querySelectorAll('.experience-item-edit');
+            const data = [];
+            
+            items.forEach(item => {
+                data.push({
+                    name: item.querySelector('.proj-name').value,
+                    role: item.querySelector('.proj-role').value,
+                    start: item.querySelector('.proj-start').value,
+                    end: item.querySelector('.proj-end').value,
+                    description: item.querySelector('.proj-description').value
+                });
+            });
+            
+            return data;
+        }
+        
+        // 收集个人特质数据
+        function collectTraits() {
+            const container = document.getElementById('traitsContainer');
+            const items = container.querySelectorAll('.experience-item-edit');
+            const data = [];
+            
+            items.forEach(item => {
+                data.push({
+                    name: item.querySelector('.trait-name').value,
+                    description: item.querySelector('.trait-description').value
+                });
+            });
+            
+            return data;
+        }
+        
+        // 显示自动保存提示
+        function showAutoSaveMessage() {
+            const autoSaveElement = document.getElementById('autoSave');
+            autoSaveElement.classList.add('show');
+            setTimeout(() => {
+                autoSaveElement.classList.remove('show');
+            }, 2000);
+        }
+        
+        // 从本地存储加载数据
+        function loadFromLocalStorage() {
+            const savedData = localStorage.getItem('resumeData');
+            if (savedData) {
+                const data = JSON.parse(savedData);
+                // 填充基本信息
+                document.getElementById('name').value = data.name || '马化腾';
+                document.getElementById('title').value = data.title || '首席执行官';
+                document.getElementById('email').value = data.email || 'contact@example.com';
+                document.getElementById('phone').value = data.phone || '138********';
+                document.getElementById('location').value = data.location || '广东汕头';
+                
+                // 填充富文本编辑器
+                if (quillEditors.summary && data.summary) {
+                    quillEditors.summary.root.innerHTML = data.summary;
+                } else if (quillEditors.summary) {
+                    // 设置默认内容
+                    quillEditors.summary.root.innerHTML = '<p>互联网产业领袖，拥有20年以上的技术和管理经验。深刻理解用户需求，致力于打造优质的互联网产品和服务。具有卓越的战略眼光和创新精神，带领团队在激烈的市场竞争中保持领先地位。</p>';
+                }
+                
+                document.getElementById('skills').value = data.skills || '产品战略,互联网运营,团队管理,商业模式创新,用户体验设计,市场分析,融资谈判,企业管理,技术决策,生态建设';
+                
+                // 加载工作经历
+                loadWorkExperience(data.workExperience);
+                
+                // 加载教育背景
+                loadEducation(data.education);
+                
+                // 加载项目经验
+                loadProjects(data.projects);
+                
+                // 加载个人特质
+                loadTraits(data.traits);
+            } else {
+                // 设置默认内容
+                if (quillEditors.summary) {
+                    quillEditors.summary.root.innerHTML = '<p>互联网产业领袖，拥有20年以上的技术和管理经验。深刻理解用户需求，致力于打造优质的互联网产品和服务。具有卓越的战略眼光和创新精神，带领团队在激烈的市场竞争中保持领先地位。</p>';
+                }
+            }
+        }
+        
+        // 加载工作经历数据
+        function loadWorkExperience(experienceData) {
+            const container = document.getElementById('workExperienceContainer');
+            container.innerHTML = '';
+            
+            if (experienceData && experienceData.length > 0) {
+                experienceData.forEach(item => {
+                    addExperience(item);
+                });
+            } else {
+                // 添加默认工作经历
+                addExperience({ company: '腾讯控股有限公司', title: '首席执行官', start: '2005年03月', end: '至今', description: '领导腾讯从创业企业发展成为全球领先的互联网公司，推动QQ、微信等产品的创新发展' });
+                addExperience({ company: '深圳腾讯计算机系统有限公司', title: '创始人兼董事局主席', start: '1998年11月', end: '2005年02月', description: '创立腾讯公司，开发QQ即时通讯软件，建立中国最大的互联网社交平台' });
+            }
+        }
+        
+        // 加载教育背景数据
+        function loadEducation(educationData) {
+            const container = document.getElementById('educationContainer');
+            container.innerHTML = '';
+            
+            if (educationData && educationData.length > 0) {
+                educationData.forEach(item => {
+                    addEducation(item);
+                });
+            } else {
+                // 添加默认教育背景
+                addEducation({ school: '深圳大学', major: '计算机科学与技术', degree: '学士', start: '1989年09月', end: '1993年06月' });
+            }
+        }
+        
+        // 加载项目经验数据
+        function loadProjects(projectsData) {
+            const container = document.getElementById('projectContainer');
+            container.innerHTML = '';
+            
+            if (projectsData && projectsData.length > 0) {
+                projectsData.forEach(item => {
+                    addProject(item);
+                });
+            } else {
+                // 添加默认项目经验
+                addProject({ name: '微信平台', role: '产品总负责人', start: '2011年01月', end: '至今', description: '打造全球最大的移动社交和支付平台，用户超过12亿，改变了人们的沟通方式' });
+                addProject({ name: 'QQ即时通讯', role: '创始人', start: '1999年02月', end: '至今', description: '开发并运营中国最早的即时通讯软件，最高同时在线用户超过1亿' });
+            }
+        }
+        
+        // 加载个人特质数据
+        function loadTraits(traitsData) {
+            const container = document.getElementById('traitsContainer');
+            container.innerHTML = '';
+            
+            if (traitsData && traitsData.length > 0) {
+                traitsData.forEach(item => {
+                    addTrait(item);
+                });
+            } else {
+                // 添加默认个人特质
+                addTrait({ name: '战略眼光', description: '具有敏锐的市场洞察力和前瞻性的战略思维，能够准确把握互联网发展趋势，引领行业创新方向' });
+                addTrait({ name: '产品理念', description: '坚持以用户为中心的产品哲学，注重用户体验，打造了一系列深受用户喜爱的产品' });
+                addTrait({ name: '领导力', description: '具有强大的团队凝聚力和执行力，能够激励和带领团队在竞争激烈的市场中保持领先地位' });
+            }
+        }
+        
+        // 生成PDF - 使用html2pdf库
+        function generatePDF() {
+            console.log('开始生成PDF...');
+            
+            // 获取简历元素
+            const resumeElement = document.getElementById('resumePreview');
+            
+            if (!resumeElement) {
+                console.error('简历元素未找到');
+                alert('PDF生成失败：简历元素未找到');
+                return;
+            }
+            
+            console.log('简历元素尺寸:', resumeElement.offsetWidth, 'x', resumeElement.offsetHeight);
+            
+            // 创建一个新的容器用于PDF生成
+            const pdfContainer = document.createElement('div');
+            pdfContainer.style.cssText = `
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background-color: white;
+                z-index: 9999;
+                overflow: auto;
+            `;
+            
+            // 克隆简历元素
+            const clonedResume = resumeElement.cloneNode(true);
+            clonedResume.style.cssText = `
+                max-width: 800px;
+                margin: 20px auto;
+                box-shadow: none;
+            `;
+            
+            // 将克隆的简历添加到新容器
+            pdfContainer.appendChild(clonedResume);
+            
+            // 将新容器添加到body
+            document.body.appendChild(pdfContainer);
+            
+            // 强制重绘
+            pdfContainer.offsetHeight;
+            
+            console.log('克隆元素尺寸:', clonedResume.offsetWidth, 'x', clonedResume.offsetHeight);
+            
+            // 配置html2pdf选项
+            const opt = {
+                margin: [15, 15, 15, 15],
+                filename: 'resume.pdf',
+                image: { type: 'png', quality: 1.0 },
+                html2canvas: {
+                    scale: 2,
+                    backgroundColor: '#ffffff',
+                    useCORS: true,
+                    logging: true,
+                    letterRendering: true,
+                    // 关键修复：确保正确捕获整个元素
+                    width: clonedResume.offsetWidth,
+                    height: clonedResume.offsetHeight,
+                    windowWidth: clonedResume.offsetWidth,
+                    windowHeight: clonedResume.offsetHeight
+                },
+                jsPDF: {
+                    unit: 'mm',
+                    format: 'a4',
+                    orientation: 'portrait'
+                }
+            };
+            
+            // 使用html2pdf生成PDF
+            html2pdf()
+                .set(opt)
+                .from(clonedResume)
+                .save()
+                .then(() => {
+                    console.log('PDF生成成功！');
+                    alert('PDF生成成功！');
+                    // 移除临时容器
+                    document.body.removeChild(pdfContainer);
+                })
+                .catch((error) => {
+                    console.error('PDF生成失败:', error);
+                    alert('PDF生成失败，请检查浏览器控制台！');
+                    // 移除临时容器
+                    document.body.removeChild(pdfContainer);
+                });
+        }
+        
+        // 生成PDF - 使用浏览器打印功能
+        function generatePDFWithPrint() {
+            console.log('开始使用打印功能生成PDF...');
+            
+            // 获取简历元素
+            const resumeElement = document.getElementById('resumePreview');
+            
+            if (!resumeElement) {
+                console.error('简历元素未找到');
+                alert('PDF生成失败：简历元素未找到');
+                return;
+            }
+            
+            // 创建一个新的窗口
+            const printWindow = window.open('', '_blank');
+            
+            if (!printWindow) {
+                console.error('无法打开新窗口，可能被浏览器拦截');
+                alert('PDF生成失败：无法打开新窗口，请检查浏览器拦截设置');
+                return;
+            }
+            
+            // 获取所有样式标签内容
+            let allStyles = '';
+            const styleTags = document.querySelectorAll('style');
+            styleTags.forEach(tag => {
+                allStyles += tag.textContent;
+            });
+            
+            // 创建打印内容
+            const printContent = `
+                <!DOCTYPE html>
+                <html lang="zh-CN">
+                <head>
+                    <meta charset="UTF-8">
+                    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                    <title>简历</title>
+                    <style>
+                        * {
+                            margin: 0;
+                            padding: 0;
+                            box-sizing: border-box;
+                            font-family: 'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', 'Heiti SC', 'WenQuanYi Micro Hei', sans-serif;
+                        }
+                        
+                        body {
+                            background-color: white;
+                            color: #2c3e50;
+                            line-height: 1.6;
+                        }
+                        
+                        .resume-preview {
+                            max-width: 800px;
+                            margin: 0 auto;
+                            background-color: white;
+                            box-shadow: none;
+                            padding: 20px;
+                        }
+                        
+                        /* 导入原始简历样式 */
+                        ${allStyles}
+                    </style>
+                </head>
+                <body>
+                    <div class="resume-preview ${resumeElement.className}">
+                        ${resumeElement.innerHTML}
+                    </div>
+                </body>
+                </html>
+            `;
+            
+            // 写入打印内容
+            printWindow.document.write(printContent);
+            printWindow.document.close();
+            
+            // 等待内容加载完成后打印
+            printWindow.onload = function() {
+                console.log('打印窗口加载完成，开始打印...');
+                printWindow.print();
+                
+                // 打印后关闭窗口
+                printWindow.onafterprint = function() {
+                    console.log('打印完成，关闭窗口');
+                    printWindow.close();
+                };
+            };
+        }
+        
+        // 重置表单
+        function resetForm() {
+            if (confirm('确定要重置所有内容吗？')) {
+                // 重置基本信息
+                document.getElementById('name').value = '马化腾';
+                document.getElementById('title').value = '首席执行官';
+                document.getElementById('email').value = 'contact@example.com';
+                document.getElementById('phone').value = '138********';
+                document.getElementById('location').value = '广东汕头';
+                
+                // 重置富文本编辑器
+                quillEditors.summary.root.innerHTML = '<p>互联网产业领袖，拥有20年以上的技术和管理经验。深刻理解用户需求，致力于打造优质的互联网产品和服务。具有卓越的战略眼光和创新精神，带领团队在激烈的市场竞争中保持领先地位。</p>';
+                
+                document.getElementById('skills').value = '产品战略,互联网运营,团队管理,商业模式创新,用户体验设计,市场分析,融资谈判,企业管理,技术决策,生态建设';
+                
+                // 重置头像
+                document.getElementById('previewImage').innerHTML = '👤';
+                
+                // 重置工作经历
+                loadWorkExperience([]);
+                
+                // 重置教育背景
+                loadEducation([]);
+                
+                // 重置项目经验
+                loadProjects([]);
+                
+                // 重置个人特质
+                loadTraits([]);
+                
+                // 更新预览
+                updatePreview();
+            }
+        }
+        
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
